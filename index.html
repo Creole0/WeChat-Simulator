@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>WeChat Simulator V10 · 精装朋友圈</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Vue 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- html2canvas for clean screenshot export -->
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
+    <style>
+        :root {
+            --wx-green: #07C160;
+            --wx-bg: #EDEDED;
+            --wx-surface: #FFFFFF;
+            --wx-surface-alt: #F7F7F7;
+            --wx-border: #E5E5E5;
+            --wx-divider: #F0F0F0;
+            --wx-text: #111111;
+            --wx-text-sub: #7F7F7F;
+            --wx-text-muted: #B2B2B2;
+            --wx-press: #DEDEDE;
+            --wx-bubble-me: #95EC69;
+            --wx-bubble-me-border: #8AD863;
+            --wx-bubble-other: #FFFFFF;
+            --wx-bubble-other-border: #EDEDED;
+        }
+
+        .theme-dark {
+            --wx-bg: #111111;
+            --wx-surface: #191919;
+            --wx-surface-alt: #1E1E1E;
+            --wx-border: #2C2C2C;
+            --wx-divider: #262626;
+            --wx-text: #E5E5E5;
+            --wx-text-sub: #8E8E93;
+            --wx-text-muted: #666666;
+            --wx-press: #2A2A2A;
+            --wx-bubble-me: #3EB575;
+            --wx-bubble-me-border: #36A168;
+            --wx-bubble-other: #2C2C2C;
+            --wx-bubble-other-border: #333333;
+        }
+
+        body {
+            font-family: -apple-system, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", Arial, sans-serif;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            background: radial-gradient(circle at top, #232733 0%, #12141a 100%);
+            overflow: hidden;
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .phone-frame {
+            box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+            border-radius: 42px;
+            overflow: hidden;
+            border: 8px solid #121212;
+            background: var(--wx-bg);
+            color: var(--wx-text);
+            width: 375px;
+            height: 812px;
+            max-height: 96vh;
+        }
+
+        @media (max-width: 480px) {
+            body { background: var(--wx-bg); }
+            .phone-frame {
+                width: 100vw !important;
+                height: 100dvh !important;
+                max-height: 100dvh !important;
+                border: none !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+            }
+        }
+
+        .wx-bg { background-color: var(--wx-bg); }
+        .wx-surface { background-color: var(--wx-surface); }
+        .wx-surface-alt { background-color: var(--wx-surface-alt); }
+        .wx-border { border-color: var(--wx-border); }
+        .wx-divider { border-color: var(--wx-divider); }
+        .wx-text { color: var(--wx-text); }
+        .wx-sub { color: var(--wx-text-sub); }
+        .wx-muted { color: var(--wx-text-muted); }
+
+        .wx-item {
+            transition: background-color 0.1s;
+            background-color: var(--wx-surface);
+        }
+        .wx-item:active { background-color: var(--wx-press); }
+
+        /* Chat Bubbles */
+        .bubble-me {
+            background-color: var(--wx-bubble-me);
+            border-color: var(--wx-bubble-me-border);
+            color: #111111;
+        }
+        .bubble-other {
+            background-color: var(--wx-bubble-other);
+            border-color: var(--wx-bubble-other-border);
+            color: var(--wx-text);
+        }
+        .bubble-arrow-left::before {
+            content: ""; position: absolute; top: 14px; left: -5px;
+            border-width: 5px 6px 5px 0; border-style: solid;
+            border-color: transparent var(--wx-bubble-other) transparent transparent;
+        }
+        .bubble-arrow-right::before {
+            content: ""; position: absolute; top: 14px; right: -5px;
+            border-width: 5px 0 5px 6px; border-style: solid;
+            border-color: transparent transparent transparent var(--wx-bubble-me);
+        }
+        .bubble-transfer-left::before {
+            content: ""; position: absolute; top: 14px; left: -5px;
+            border-width: 5px 6px 5px 0; border-style: solid;
+            border-color: transparent #FA9D3B transparent transparent;
+        }
+        .bubble-transfer-right::before {
+            content: ""; position: absolute; top: 14px; right: -5px;
+            border-width: 5px 0 5px 6px; border-style: solid;
+            border-color: transparent transparent transparent #FA9D3B;
+        }
+        .bubble-transfer-claimed-left::before {
+            content: ""; position: absolute; top: 14px; left: -5px;
+            border-width: 5px 6px 5px 0; border-style: solid;
+            border-color: transparent #F7D4A8 transparent transparent;
+        }
+        .bubble-transfer-claimed-right::before {
+            content: ""; position: absolute; top: 14px; right: -5px;
+            border-width: 5px 0 5px 6px; border-style: solid;
+            border-color: transparent transparent transparent #F7D4A8;
+        }
+
+        /* Transitions */
+        .slide-enter-active, .slide-leave-active { transition: transform 0.24s ease-out; }
+        .slide-enter-from { transform: translateX(100%); }
+        .slide-leave-to { transform: translateX(100%); }
+
+        .fade-enter-active, .fade-leave-active { transition: opacity 0.18s; }
+        .fade-enter-from, .fade-leave-to { opacity: 0; }
+
+        .popover-enter-active, .popover-leave-active { transition: all 0.15s ease; }
+        .popover-enter-from, .popover-leave-to { opacity: 0; transform: scale(0.92); }
+
+        .panel-enter-active, .panel-leave-active { transition: transform 0.26s ease; }
+        .panel-enter-from, .panel-leave-to { transform: translateY(100%); }
+    </style>
+</head>
+<body class="h-screen w-screen flex items-center justify-center">
+
+    <div id="app" class="w-full h-full relative flex items-center justify-center gap-6 px-3" @click="showAddMenu = false">
+
+        <input type="file" ref="fileInput" class="hidden" @change="handleFileChange" accept="image/*" :multiple="uploadMultiple">
+        <input type="file" ref="jsonInput" class="hidden" @change="handleImportJson" accept="application/json">
+
+        <!-- ================= PHONE STAGE ================= -->
+        <div ref="phoneFrameRef" :class="['phone-frame relative flex flex-col shrink-0', darkMode ? 'theme-dark' : '']">
+
+            <!-- Status Bar (Always above subpages: fixes Issue #1) -->
+            <div :class="[
+                'h-[44px] flex items-end justify-between px-6 pb-2 text-[14px] font-semibold z-[55] shrink-0 cursor-default transition-colors',
+                currentPage === 'moments'
+                    ? 'bg-transparent text-white absolute top-0 left-0 right-0 drop-shadow'
+                    : 'wx-bg wx-text relative'
+            ]">
+                <span>{{ systemTime }}</span>
+                <div class="flex gap-1.5 items-center">
+                    <i class="ph-fill ph-cell-signal-full"></i>
+                    <i class="ph-fill ph-wifi-high"></i>
+                    <div class="relative flex items-center justify-center">
+                        <i class="ph-fill ph-battery-full text-[24px]" v-if="batteryLevel > 20"></i>
+                        <i class="ph-fill ph-battery-warning text-[24px] text-red-500" v-else></i>
+                        <span :class="['absolute text-[8px] font-bold left-1.5', darkMode || currentPage === 'moments' ? 'text-black' : 'text-white']">{{ batteryLevel }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Content -->
+            <div class="flex-1 wx-bg relative overflow-hidden flex flex-col">
+
+                <!-- 1. Chats -->
+                <div v-show="activeTab === 'chats'" class="h-full flex flex-col">
+                    <div class="h-[44px] wx-bg flex items-center justify-between px-4 shrink-0 sticky top-0 z-10 border-b wx-border">
+                        <span class="font-medium text-[16px] wx-text">微信{{ totalUnread > 0 ? `(${totalUnread})` : '' }}</span>
+                        <div class="flex gap-4 text-[18px] wx-text relative">
+                            <i class="ph ph-magnifying-glass cursor-pointer" @click="openPage('search')"></i>
+                            <i class="ph ph-plus-circle cursor-pointer" @click.stop="showAddMenu = !showAddMenu"></i>
+                            <!-- Add Menu -->
+                            <transition name="fade">
+                                <div v-if="showAddMenu" class="absolute top-9 right-[-10px] bg-[#4c4c4c] rounded-[6px] shadow-xl py-1 w-[148px] flex flex-col z-50 text-white text-[14px]" @click.stop>
+                                    <div class="flex items-center gap-3 px-4 py-3 hover:bg-[#5f5f5f] cursor-pointer border-b border-white/10" @click="createNewChat('group')">
+                                        <i class="ph-fill ph-chats"></i> 发起群聊
+                                    </div>
+                                    <div class="flex items-center gap-3 px-4 py-3 hover:bg-[#5f5f5f] cursor-pointer border-b border-white/10" @click="createNewChat('friend')">
+                                        <i class="ph-fill ph-user-plus"></i> 添加朋友
+                                    </div>
+                                    <div class="flex items-center gap-3 px-4 py-3 hover:bg-[#5f5f5f] cursor-pointer" @click="showAddMenu = false; openPage('scan')">
+                                        <i class="ph-fill ph-scan"></i> 扫一扫
+                                    </div>
+                                    <div class="absolute -top-1.5 right-4 w-3 h-3 bg-[#4c4c4c] transform rotate-45"></div>
+                                </div>
+                            </transition>
+                        </div>
+                    </div>
+
+                    <div class="flex-1 overflow-y-auto no-scrollbar wx-surface">
+                        <div v-for="(chat, index) in chats" :key="chat.id" class="wx-item flex items-center px-4 py-3 border-b wx-divider relative group cursor-pointer" @click="openChat(chat)">
+                            <!-- Quick Actions in God Mode -->
+                            <div v-if="godMode" class="absolute right-0 top-0 bottom-0 flex translate-x-full group-hover:translate-x-0 transition-transform z-10 text-xs">
+                                <button class="w-11 bg-amber-500 text-white flex items-center justify-center" @click.stop="editUnread(chat)">未读</button>
+                                <button class="w-11 bg-red-500 text-white flex items-center justify-center" @click.stop="chats.splice(index, 1)">删</button>
+                            </div>
+
+                            <div class="relative shrink-0">
+                                <img :src="chat.avatar" class="w-[48px] h-[48px] rounded-[6px] object-cover bg-gray-200" @click.stop="triggerUpload(chat)">
+                                <div v-if="chat.unread > 0" class="absolute -top-1.5 -right-1.5 bg-[#FA5151] text-white text-[10px] font-medium min-w-[18px] h-[18px] flex items-center justify-center rounded-full px-1">{{ chat.unread > 99 ? '99+' : chat.unread }}</div>
+                            </div>
+                            <div class="ml-3 flex-1 min-w-0">
+                                <div class="flex justify-between items-center mb-0.5">
+                                    <h3 class="text-[16px] font-normal wx-text truncate">{{ chat.name }}</h3>
+                                    <span class="text-[11px] wx-muted shrink-0 ml-2">{{ chat.time }}</span>
+                                </div>
+                                <p class="text-[13px] wx-sub truncate max-w-[90%]">{{ getLastMsg(chat) }}</p>
+                            </div>
+                        </div>
+                        <div class="h-12 flex items-center justify-center wx-muted text-xs" v-if="chats.length === 0">暂无会话</div>
+                    </div>
+                </div>
+
+                <!-- 2. Contacts -->
+                <div v-show="activeTab === 'contacts'" class="h-full flex flex-col">
+                    <div class="h-[44px] wx-bg flex items-center justify-between px-4 shrink-0 border-b wx-border">
+                        <span class="font-medium text-[16px] wx-text">通讯录</span>
+                        <i class="ph ph-user-plus text-[18px] wx-text cursor-pointer" @click="createContact"></i>
+                    </div>
+                    <div class="flex-1 overflow-y-auto no-scrollbar relative wx-bg">
+                        <div class="wx-surface mb-2">
+                            <div class="wx-item flex items-center gap-3 px-4 py-2.5 border-b wx-divider cursor-pointer" @click="createContact">
+                                <div class="w-10 h-10 bg-[#FA9D3B] rounded-[4px] flex items-center justify-center text-white"><i class="ph-fill ph-user-plus text-xl"></i></div>
+                                <span class="text-[16px] wx-text">新的朋友</span>
+                            </div>
+                            <div class="wx-item flex items-center gap-3 px-4 py-2.5 border-b wx-divider cursor-pointer" @click="createNewChat('group')">
+                                <div class="w-10 h-10 bg-[#07C160] rounded-[4px] flex items-center justify-center text-white"><i class="ph-fill ph-users-three text-xl"></i></div>
+                                <span class="text-[16px] wx-text">群聊</span>
+                            </div>
+                        </div>
+
+                        <div class="wx-surface">
+                            <div class="px-4 py-1 text-[11px] wx-sub wx-bg">全部联系人 ({{ contacts.length }})</div>
+                            <div v-for="(contact, ci) in contacts" :key="contact.id" class="wx-item flex items-center gap-3 px-4 py-2.5 border-b wx-divider cursor-pointer group relative" @click="openContactDetail(contact)">
+                                <img :src="contact.avatar" class="w-10 h-10 rounded-[4px] bg-gray-200 object-cover" @click.stop="triggerUpload(contact)">
+                                <span class="text-[16px] wx-text flex-1">{{ contact.name }}</span>
+                                <button v-if="godMode" class="text-xs text-red-500 opacity-0 group-hover:opacity-100 px-2" @click.stop="contacts.splice(ci, 1)">删</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Discover -->
+                <div v-show="activeTab === 'discover'" class="h-full wx-bg flex flex-col">
+                    <div class="h-[44px] flex items-center justify-center shrink-0 wx-bg border-b wx-border">
+                        <span class="font-medium text-[16px] wx-text">发现</span>
+                    </div>
+                    <div class="overflow-y-auto flex-1 pb-6">
+                        <div @click="openPage('moments')" class="wx-item px-4 py-3.5 flex items-center justify-between border-b wx-border cursor-pointer">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-camera-retro text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-red-500 to-purple-600 text-[20px]"></i>
+                                <span class="text-[16px] wx-text">朋友圈</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <div class="relative" v-if="hasNewMoment">
+                                    <img :src="moments[0]?.avatar || currentUser.avatar" class="w-8 h-8 rounded-[4px] object-cover">
+                                    <div class="absolute -top-1 -right-1 w-2.5 h-2.5 bg-[#FA5151] rounded-full border border-white"></div>
+                                </div>
+                                <i class="ph ph-caret-right text-gray-400"></i>
+                            </div>
+                        </div>
+                        <div class="mt-2 border-y wx-border wx-surface">
+                            <div class="wx-item px-4 py-3.5 flex items-center justify-between cursor-pointer" @click="openPage('channels')">
+                                <div class="flex items-center gap-3">
+                                    <i class="ph-fill ph-video text-[#FA9D3B] text-[20px]"></i>
+                                    <span class="text-[16px] wx-text">视频号</span>
+                                </div>
+                                <i class="ph ph-caret-right text-gray-400"></i>
+                            </div>
+                        </div>
+                        <div class="mt-2 border-y wx-border wx-surface">
+                            <div class="wx-item px-4 py-3.5 flex items-center justify-between border-b wx-divider cursor-pointer" @click="openPage('scan')">
+                                <div class="flex items-center gap-3">
+                                    <i class="ph-fill ph-scan text-[#2782D7] text-[20px]"></i>
+                                    <span class="text-[16px] wx-text">扫一扫</span>
+                                </div>
+                                <i class="ph ph-caret-right text-gray-400"></i>
+                            </div>
+                            <div class="wx-item px-4 py-3.5 flex items-center justify-between cursor-pointer" @click="openPage('search')">
+                                <div class="flex items-center gap-3">
+                                    <i class="ph-fill ph-magnifying-glass text-[#FA5151] text-[20px]"></i>
+                                    <span class="text-[16px] wx-text">搜一搜</span>
+                                </div>
+                                <i class="ph ph-caret-right text-gray-400"></i>
+                            </div>
+                        </div>
+                        <div class="mt-2 border-y wx-border wx-surface">
+                            <div class="wx-item px-4 py-3.5 flex items-center justify-between cursor-pointer" @click="openPage('miniprogram')">
+                                <div class="flex items-center gap-3">
+                                    <i class="ph-fill ph-compass text-[#7D68AD] text-[20px]"></i>
+                                    <span class="text-[16px] wx-text">小程序</span>
+                                </div>
+                                <i class="ph ph-caret-right text-gray-400"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. Me -->
+                <div v-show="activeTab === 'me'" class="h-full wx-bg overflow-y-auto no-scrollbar">
+                    <div class="wx-surface pt-10 pb-8 px-6 flex items-start gap-5 mb-2 relative">
+                        <img :src="currentUser.avatar" class="w-[64px] h-[64px] rounded-[6px] object-cover bg-gray-200 cursor-pointer" @click="triggerUpload(currentUser)">
+                        <div class="flex-1 pt-1 min-w-0">
+                            <h2 class="text-[20px] font-semibold wx-text truncate cursor-pointer" @click="editName(currentUser, 'nickname')">{{ currentUser.nickname }}</h2>
+                            <div class="flex items-center justify-between mt-2">
+                                <span class="text-[14px] wx-sub truncate cursor-pointer" @click="editId">微信号: {{ currentUser.wechatId }}</span>
+                                <div class="flex items-center gap-3 shrink-0">
+                                    <i class="ph ph-qr-code text-lg wx-sub"></i>
+                                    <i class="ph ph-caret-right text-gray-400"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div @click="openPage('services')" class="wx-item px-4 py-3.5 flex items-center justify-between mt-2 border-y wx-border cursor-pointer">
+                        <div class="flex items-center gap-3">
+                            <i class="ph-fill ph-wallet text-[#07C160] text-[22px]"></i>
+                            <span class="text-[16px] wx-text">服务</span>
+                        </div>
+                        <i class="ph ph-caret-right text-gray-400"></i>
+                    </div>
+
+                    <div class="mt-2 border-y wx-border wx-surface">
+                        <div class="wx-item px-4 py-3.5 flex items-center justify-between border-b wx-divider cursor-pointer" @click="showToast('收藏夹暂无内容')">
+                            <div class="flex items-center gap-3">
+                                <i class="ph-fill ph-cube text-[#2782D7] text-[22px]"></i>
+                                <span class="text-[16px] wx-text">收藏</span>
+                            </div>
+                            <i class="ph ph-caret-right text-gray-400"></i>
+                        </div>
+                        <div class="wx-item px-4 py-3.5 flex items-center justify-between border-b wx-divider cursor-pointer" @click="openPage('moments')">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-image text-[20px] text-[#2782D7]"></i>
+                                <span class="text-[16px] wx-text">朋友圈</span>
+                            </div>
+                            <i class="ph ph-caret-right text-gray-400"></i>
+                        </div>
+                        <div class="wx-item px-4 py-3.5 flex items-center justify-between cursor-pointer" @click="showToast('表情商店演示模式')">
+                            <div class="flex items-center gap-3">
+                                <i class="ph-fill ph-smiley text-[#FA9D3B] text-[22px]"></i>
+                                <span class="text-[16px] wx-text">表情</span>
+                            </div>
+                            <i class="ph ph-caret-right text-gray-400"></i>
+                        </div>
+                    </div>
+
+                    <div class="mt-2 border-y wx-border wx-surface">
+                        <div class="wx-item px-4 py-3.5 flex items-center justify-between cursor-pointer" @click="darkMode = !darkMode">
+                            <div class="flex items-center gap-3">
+                                <i class="ph-fill ph-moon-stars text-[#2782D7] text-[22px]"></i>
+                                <span class="text-[16px] wx-text">深色模式</span>
+                            </div>
+                            <span class="text-xs wx-sub">{{ darkMode ? '已开启' : '已关闭' }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= SUB PAGES (Respect 44px Status Bar!) ================= -->
+
+            <!-- Chat Detail -->
+            <transition name="slide">
+                <div v-if="currentPage === 'chat' && activeChat" class="absolute inset-0 pt-[44px] wx-bg z-50 flex flex-col">
+                    <div class="h-[44px] flex items-center justify-between px-3 border-b wx-border wx-bg shrink-0">
+                        <div class="flex items-center px-2 py-1 cursor-pointer -ml-2" @click="goBack">
+                            <i class="ph ph-caret-left text-[24px] wx-text"></i>
+                            <span class="text-[16px] wx-text ml-[-2px]">微信</span>
+                        </div>
+                        <span class="font-medium text-[17px] wx-text truncate max-w-[190px] cursor-pointer" @click="editName(activeChat, 'name')">{{ activeChat.name }}</span>
+                        <i class="ph ph-dots-three text-[28px] wx-text px-2 cursor-pointer" @click="showToast(godMode ? '点击群名/头像或悬停消息即可编辑' : '开启上帝模式可编辑聊天记录')"></i>
+                    </div>
+
+                    <!-- Chat Messages -->
+                    <div id="chat-container" class="flex-1 overflow-y-auto p-4 gap-4 flex flex-col wx-bg no-scrollbar" @click="closeChatPanels">
+                        <div v-for="(msg, mIdx) in activeChat.messages" :key="msg.id" class="group/msg relative">
+                            <!-- Time Divider / System Notice -->
+                            <div v-if="msg.msgType === 'time' || msg.msgType === 'system'" class="text-center text-[12px] wx-muted my-1 flex items-center justify-center gap-2">
+                                <span>{{ msg.text }}</span>
+                                <button v-if="godMode" class="text-[10px] text-red-400 opacity-0 group-hover/msg:opacity-100" @click.stop="activeChat.messages.splice(mIdx, 1)">[删]</button>
+                            </div>
+
+                            <div v-else :class="['flex items-start gap-2.5', msg.isMe ? 'flex-row-reverse' : '']">
+                                <img :src="msg.isMe ? currentUser.avatar : activeChat.avatar" class="w-10 h-10 rounded-[4px] bg-gray-200 cursor-pointer object-cover shrink-0" @click.stop="triggerUpload(msg.isMe ? currentUser : activeChat)">
+
+                                <!-- Text -->
+                                <div v-if="msg.msgType === 'text'" :class="['px-2.5 py-2 rounded-[4px] text-[16px] max-w-[70%] relative border break-words whitespace-pre-wrap leading-6', msg.isMe ? 'bubble-me bubble-arrow-right' : 'bubble-other bubble-arrow-left']">
+                                    {{ msg.text }}
+                                </div>
+
+                                <!-- Image -->
+                                <div v-else-if="msg.msgType === 'image'" class="max-w-[48%]">
+                                    <img :src="msg.content" class="rounded-[6px] border wx-border cursor-pointer" @click.stop="previewImage = msg.content">
+                                </div>
+
+                                <!-- Voice -->
+                                <div v-else-if="msg.msgType === 'voice'" :style="{ width: Math.min(200, 74 + (msg.duration || 12) * 2.2) + 'px' }" :class="['h-10 rounded-[4px] flex items-center px-3 border cursor-pointer', msg.isMe ? 'bubble-me bubble-arrow-right justify-end' : 'bubble-other bubble-arrow-left']">
+                                    <span class="text-sm mr-2 opacity-75" v-if="msg.isMe">{{ msg.duration || 12 }}"</span>
+                                    <i class="ph-fill ph-wifi-high rotate-90 text-lg" v-if="msg.isMe"></i>
+                                    <i class="ph-fill ph-wifi-high -rotate-90 text-lg" v-else></i>
+                                    <span class="text-sm ml-2 opacity-75" v-if="!msg.isMe">{{ msg.duration || 12 }}"</span>
+                                </div>
+
+                                <!-- Transfer -->
+                                <div v-else-if="msg.msgType === 'transfer'" @click.stop="toggleTransferStatus(msg)" :class="[
+                                    'w-[220px] rounded-[6px] overflow-hidden relative cursor-pointer shadow-sm',
+                                    msg.claimed
+                                        ? (msg.isMe ? 'bubble-transfer-claimed-right' : 'bubble-transfer-claimed-left')
+                                        : (msg.isMe ? 'bubble-transfer-right' : 'bubble-transfer-left')
+                                ]">
+                                    <div :class="['px-3 py-3 flex items-center gap-3 text-white', msg.claimed ? 'bg-[#F7D4A8]' : 'bg-[#FA9D3B]']">
+                                        <div class="w-10 h-10 rounded-full border-2 border-white/90 flex items-center justify-center shrink-0">
+                                            <i :class="msg.claimed ? 'ph-bold ph-check text-xl' : 'ph-bold ph-arrows-left-right text-xl'"></i>
+                                        </div>
+                                        <div class="min-w-0">
+                                            <div class="text-[16px] font-semibold leading-tight">¥{{ msg.amount }}</div>
+                                            <div class="text-[12px] opacity-90 truncate mt-0.5">{{ msg.claimed ? '已被接收' : (msg.remark || '转账给你') }}</div>
+                                        </div>
+                                    </div>
+                                    <div class="px-3 py-1.5 text-[11px] wx-sub wx-surface">微信转账</div>
+                                </div>
+
+                                <!-- Red Packet -->
+                                <div v-else-if="msg.msgType === 'redpacket'" @click.stop="toggleTransferStatus(msg)" :class="[
+                                    'w-[220px] rounded-[6px] overflow-hidden relative cursor-pointer shadow-sm',
+                                    msg.claimed
+                                        ? (msg.isMe ? 'bubble-transfer-claimed-right' : 'bubble-transfer-claimed-left')
+                                        : (msg.isMe ? 'bubble-transfer-right' : 'bubble-transfer-left')
+                                ]">
+                                    <div :class="['px-3 py-3 flex items-center gap-3 text-white', msg.claimed ? 'bg-[#F7D4A8]' : 'bg-[#FA9D3B]']">
+                                        <div class="w-9 h-10 rounded-[4px] bg-[#E35141] border border-[#FFD166]/60 flex items-center justify-center shrink-0">
+                                            <span class="text-[#FFD166] font-bold text-sm">¥</span>
+                                        </div>
+                                        <div class="min-w-0">
+                                            <div class="text-[15px] font-medium leading-tight truncate">{{ msg.remark || '恭喜发财，大吉大利' }}</div>
+                                            <div class="text-[11px] opacity-90 mt-0.5">{{ msg.claimed ? `已领取 ¥${msg.amount}` : '领取红包' }}</div>
+                                        </div>
+                                    </div>
+                                    <div class="px-3 py-1.5 text-[11px] wx-sub wx-surface">微信红包</div>
+                                </div>
+
+                                <!-- God Mode Inline Edit/Delete -->
+                                <div v-if="godMode" class="self-center flex flex-col gap-1 opacity-0 group-hover/msg:opacity-100 transition-opacity shrink-0">
+                                    <button v-if="msg.msgType === 'text'" class="text-[10px] text-blue-500 hover:underline" @click.stop="editMessageText(msg)">改</button>
+                                    <button class="text-[10px] text-red-500 hover:underline" @click.stop="activeChat.messages.splice(mIdx, 1)">删</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Input Bar Area -->
+                    <div class="wx-surface-alt border-t wx-border shrink-0 flex flex-col relative">
+                        <!-- God Mode Sender Switch -->
+                        <div class="absolute -top-9 left-2 bg-black/75 backdrop-blur text-white text-[11px] px-3 py-1 rounded-full z-20 flex items-center gap-2" v-if="godMode">
+                            <span class="opacity-70">发送者:</span>
+                            <span @click="sendAsMe = true" :class="sendAsMe ? 'text-green-400 font-bold cursor-pointer' : 'opacity-50 cursor-pointer'">我</span>
+                            <span class="opacity-30">|</span>
+                            <span @click="sendAsMe = false" :class="!sendAsMe ? 'text-green-400 font-bold cursor-pointer' : 'opacity-50 cursor-pointer'">对方</span>
+                        </div>
+
+                        <div class="flex items-end p-2 gap-2">
+                            <i class="ph ph-microphone text-[28px] wx-text mb-1.5 mx-1 cursor-pointer" @click="sendVoiceMsg" title="发送语音"></i>
+
+                            <div class="flex-1 min-h-[40px] mb-1 wx-surface rounded-[6px] flex items-center px-2.5 border wx-border">
+                                <input v-model="inputMessage" @click="closeChatPanels" @keyup.enter="sendTextMsg" type="text" class="w-full bg-transparent text-[16px] wx-text outline-none h-full" placeholder="">
+                            </div>
+
+                            <i class="ph ph-smiley text-[28px] wx-text mb-1.5 mx-1 cursor-pointer" @click="togglePanel('emoji')"></i>
+
+                            <button v-if="inputMessage.trim()" @click="sendTextMsg" class="mb-1.5 bg-[#07C160] text-white px-3 py-1.5 rounded-[4px] text-sm font-medium shrink-0">发送</button>
+                            <i v-else class="ph ph-plus-circle text-[28px] wx-text mb-1.5 mx-1 cursor-pointer" @click="togglePanel('plus')"></i>
+                        </div>
+
+                        <!-- Emoji Panel -->
+                        <div v-if="activePanel === 'emoji'" class="h-[230px] wx-bg border-t wx-border overflow-y-auto p-2 grid grid-cols-8 gap-2">
+                            <div v-for="e in emojis" :key="e" @click="appendEmoji(e)" class="text-[24px] flex items-center justify-center cursor-pointer h-10 hover:bg-black/10 rounded">{{ e }}</div>
+                        </div>
+
+                        <!-- Plus Panel -->
+                        <div v-if="activePanel === 'plus'" class="h-[230px] wx-bg border-t wx-border p-5 grid grid-cols-4 gap-4 content-start">
+                            <div class="flex flex-col items-center gap-1.5 cursor-pointer" @click="triggerChatImageUpload">
+                                <div class="w-14 h-14 wx-surface rounded-[12px] flex items-center justify-center wx-sub border wx-border"><i class="ph ph-image text-[26px]"></i></div>
+                                <span class="text-[11px] wx-sub">相册</span>
+                            </div>
+                            <div class="flex flex-col items-center gap-1.5 cursor-pointer" @click="sendTransferMsg('transfer')">
+                                <div class="w-14 h-14 wx-surface rounded-[12px] flex items-center justify-center text-[#FA9D3B] border wx-border"><i class="ph-bold ph-arrows-left-right text-[26px]"></i></div>
+                                <span class="text-[11px] wx-sub">转账</span>
+                            </div>
+                            <div class="flex flex-col items-center gap-1.5 cursor-pointer" @click="sendTransferMsg('redpacket')">
+                                <div class="w-14 h-14 wx-surface rounded-[12px] flex items-center justify-center text-[#FA5151] border wx-border"><i class="ph-fill ph-envelope-simple text-[26px]"></i></div>
+                                <span class="text-[11px] wx-sub">红包</span>
+                            </div>
+                            <div class="flex flex-col items-center gap-1.5 cursor-pointer" @click="insertTimeDivider">
+                                <div class="w-14 h-14 wx-surface rounded-[12px] flex items-center justify-center text-[#2782D7] border wx-border"><i class="ph ph-clock text-[26px]"></i></div>
+                                <span class="text-[11px] wx-sub">时间线</span>
+                            </div>
+                            <div class="flex flex-col items-center gap-1.5 cursor-pointer" @click="insertSystemNotice('recall')">
+                                <div class="w-14 h-14 wx-surface rounded-[12px] flex items-center justify-center wx-sub border wx-border"><i class="ph ph-arrow-u-up-left text-[26px]"></i></div>
+                                <span class="text-[11px] wx-sub">撤回提示</span>
+                            </div>
+                            <div class="flex flex-col items-center gap-1.5 cursor-pointer" @click="insertSystemNotice('pat')">
+                                <div class="w-14 h-14 wx-surface rounded-[12px] flex items-center justify-center text-[#07C160] border wx-border"><i class="ph ph-hand-waving text-[26px]"></i></div>
+                                <span class="text-[11px] wx-sub">拍一拍</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </transition>
+
+            <!-- Moments -->
+            <transition name="slide">
+                <div v-if="currentPage === 'moments'" class="absolute inset-0 wx-surface z-50 flex flex-col overflow-y-auto no-scrollbar">
+                    <div class="absolute top-[44px] left-0 right-0 h-[44px] flex items-center justify-between px-2 z-20 text-white drop-shadow pointer-events-none">
+                        <div class="flex items-center px-2 py-1 cursor-pointer pointer-events-auto" @click="goBack">
+                            <i class="ph ph-caret-left text-[24px]"></i>
+                            <span class="text-[16px] font-medium ml-[-4px]">发现</span>
+                        </div>
+                        <i class="ph-fill ph-camera text-[24px] px-2 pointer-events-auto cursor-pointer" @click="showPostMoment = true"></i>
+                    </div>
+
+                    <!-- Cover -->
+                    <div class="relative h-[300px] bg-gray-800 shrink-0 group cursor-pointer" @click="godMode && triggerUpload(currentUser, 'cover')">
+                        <img :src="currentUser.cover" class="w-full h-full object-cover opacity-90">
+                        <div class="absolute -bottom-9 right-3 flex items-start gap-3 flex-row-reverse z-10">
+                            <img :src="currentUser.avatar" class="w-[70px] h-[70px] rounded-[8px] bg-gray-200 cursor-pointer border border-white/20 object-cover" @click.stop="triggerUpload(currentUser)">
+                            <div class="mt-3 text-right">
+                                <span class="text-white font-bold text-[18px] drop-shadow-md block">{{ currentUser.nickname }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-14 pb-10 px-4 flex flex-col gap-7 wx-surface flex-1" @click="closeInteractionMenus">
+                        <div v-for="(moment, idx) in moments" :key="moment.id" class="flex gap-3 border-b wx-divider pb-4 relative">
+                            <img :src="moment.avatar" class="w-[42px] h-[42px] rounded-[4px] bg-gray-200 shrink-0 cursor-pointer object-cover" @click.stop="triggerUpload(moment)">
+                            <div class="flex-1 min-w-0">
+                                <h4 class="text-[#576b95] font-bold text-[16px] leading-tight mb-1">{{ moment.name }}</h4>
+                                <p class="text-[15px] wx-text leading-[1.5] break-words whitespace-pre-wrap">{{ moment.content }}</p>
+
+                                <!-- Responsive 1 / 4 / 9-grid Moments Images -->
+                                <div v-if="moment.images && moment.images.length === 1" class="mt-2">
+                                    <img :src="moment.images[0]" class="max-w-[200px] max-h-[200px] rounded-[2px] object-cover bg-gray-100 cursor-pointer" @click.stop="previewImage = moment.images[0]">
+                                </div>
+                                <div v-else-if="moment.images && moment.images.length > 1" :class="['mt-2 grid gap-1', moment.images.length <= 4 ? 'grid-cols-2 w-[164px]' : 'grid-cols-3 w-[240px]']">
+                                    <img v-for="(img, i) in moment.images" :key="i" :src="img" class="w-[76px] h-[76px] object-cover bg-gray-100 cursor-pointer" @click.stop="previewImage = img">
+                                </div>
+
+                                <div class="flex justify-between items-center mt-2 relative h-6">
+                                    <span class="text-[12px] wx-muted">{{ moment.time }}</span>
+                                    <div class="wx-surface-alt w-9 h-6 rounded-[4px] flex items-center justify-center text-[#576b95] cursor-pointer" @click.stop="toggleInteractionMenu(moment.id)">
+                                        <i class="ph-fill ph-dots-two text-lg"></i>
+                                    </div>
+
+                                    <!-- Like/Comment Menu -->
+                                    <transition name="popover">
+                                        <div v-if="activeInteractionId === moment.id" class="absolute right-10 top-[-5px] bg-[#4c4c4c] rounded-[4px] flex overflow-hidden text-white text-[13px] z-10 shadow-lg h-9 items-center">
+                                            <div class="px-4 h-full flex items-center gap-1.5 cursor-pointer hover:bg-[#5f5f5f] whitespace-nowrap" @click.stop="likeMoment(moment)">
+                                                <i :class="hasLiked(moment) ? 'fas fa-heart text-red-400' : 'far fa-heart'"></i> {{ hasLiked(moment) ? '取消' : '赞' }}
+                                            </div>
+                                            <div class="w-[1px] h-4 bg-[#333]"></div>
+                                            <div class="px-4 h-full flex items-center gap-1.5 cursor-pointer hover:bg-[#5f5f5f] whitespace-nowrap" @click.stop="showCommentInput(moment.id)">
+                                                <i class="far fa-comment"></i> 评论
+                                            </div>
+                                        </div>
+                                    </transition>
+                                </div>
+
+                                <!-- Likes & Comments Box -->
+                                <div class="wx-surface-alt mt-2 rounded-[4px] text-[14px] p-2 flex flex-col gap-1" v-if="moment.likes.length > 0 || moment.comments.length > 0">
+                                    <div class="text-[#576b95] text-[14px] leading-5 border-b wx-divider pb-1 mb-1" v-if="moment.likes.length">
+                                        <i class="far fa-heart text-[12px] mr-1"></i>
+                                        <span class="font-medium">{{ moment.likes.join(', ') }}</span>
+                                    </div>
+                                    <div v-for="(c, ci) in moment.comments" :key="ci" class="text-[14px] leading-5 group/comment">
+                                        <span class="text-[#576b95] font-medium">{{ c.user }}</span>
+                                        <span class="wx-text">: {{ c.text }}</span>
+                                        <span v-if="godMode" class="text-red-400 text-xs ml-2 cursor-pointer opacity-0 group-hover/comment:opacity-100" @click="moment.comments.splice(ci, 1)">[删]</span>
+                                    </div>
+                                </div>
+
+                                <!-- God Mode Extra (Includes +伪造评论!) -->
+                                <div v-if="godMode" class="mt-2 flex gap-3 opacity-70 hover:opacity-100 transition-opacity text-xs">
+                                    <button class="text-blue-500" @click="godAddLike(moment)">+伪造赞</button>
+                                    <button class="text-emerald-500" @click="godAddComment(moment)">+伪造评论</button>
+                                    <button class="text-red-500" @click="moments.splice(idx, 1)">删除动态</button>
+                                </div>
+
+                                <!-- Inline Comment Input -->
+                                <div v-if="commentInputId === moment.id" class="mt-3 flex gap-2" @click.stop>
+                                    <input v-model="tempComment" ref="commentInputRef" class="flex-1 border border-[#07C160] wx-surface wx-text rounded px-2 py-1.5 text-sm outline-none" placeholder="评论" @keyup.enter="submitComment(moment)">
+                                    <button class="bg-[#07C160] text-white px-3 py-1 rounded text-sm" @click="submitComment(moment)">发送</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </transition>
+
+            <!-- Services (Wallet) — Status Bar preserved! -->
+            <transition name="slide">
+                <div v-if="currentPage === 'services'" class="absolute inset-0 pt-[44px] wx-bg z-50 flex flex-col overflow-y-auto no-scrollbar">
+                    <div class="h-[44px] wx-bg flex items-center justify-between px-2 border-b wx-border sticky top-0 z-10 shrink-0">
+                        <div class="flex items-center px-2 py-1 cursor-pointer wx-text" @click="goBack">
+                            <i class="ph ph-caret-left text-[20px]"></i>
+                            <span class="text-[16px] font-medium ml-[-4px]">我</span>
+                        </div>
+                        <span class="font-medium text-[17px] wx-text">服务</span>
+                        <i class="ph ph-dots-three text-[24px] px-2 wx-text"></i>
+                    </div>
+                    <div class="p-2 pb-8">
+                        <div class="bg-[#07C160] rounded-[8px] p-5 text-white shadow-sm mb-3 flex items-center justify-between h-[140px]">
+                            <div class="flex-1 flex flex-col items-center justify-center border-r border-white/20 h-20 gap-2 cursor-pointer" @click="showToast('收付款码演示')">
+                                <i class="ph ph-qr-code text-[32px]"></i>
+                                <span class="text-[14px]">收付款</span>
+                            </div>
+                            <div class="flex-1 flex flex-col items-center justify-center h-20 gap-1 cursor-pointer" @click="editBalance" :title="godMode ? '点击修改钱包余额' : ''">
+                                <i class="ph-fill ph-wallet text-[32px]"></i>
+                                <span class="text-[14px]">钱包</span>
+                                <span class="text-[16px] font-bold">¥{{ currentUser.balance }}</span>
+                            </div>
+                        </div>
+
+                        <div class="wx-surface rounded-[8px] p-4 mb-3">
+                            <h5 class="text-[12px] wx-sub mb-4 font-normal">金融理财</h5>
+                            <div class="grid grid-cols-4 gap-y-6 text-center">
+                                <div class="flex flex-col items-center gap-2"><i class="ph-fill ph-credit-card text-[#F6C444] text-[28px]"></i><span class="text-[11px] wx-text">信用卡还款</span></div>
+                                <div class="flex flex-col items-center gap-2"><i class="ph-fill ph-trend-up text-[#FA9D3B] text-[28px]"></i><span class="text-[11px] wx-text">理财通</span></div>
+                                <div class="flex flex-col items-center gap-2"><i class="ph-fill ph-umbrella text-[#07C160] text-[28px]"></i><span class="text-[11px] wx-text">保险服务</span></div>
+                            </div>
+                        </div>
+                        <div class="wx-surface rounded-[8px] p-4 mb-3">
+                            <h5 class="text-[12px] wx-sub mb-4 font-normal">生活服务</h5>
+                            <div class="grid grid-cols-4 gap-y-6 text-center">
+                                <div class="flex flex-col items-center gap-2"><i class="ph-fill ph-device-mobile text-[#07C160] text-[28px]"></i><span class="text-[11px] wx-text">手机充值</span></div>
+                                <div class="flex flex-col items-center gap-2"><i class="ph-fill ph-lightning text-[#F6C444] text-[28px]"></i><span class="text-[11px] wx-text">生活缴费</span></div>
+                                <div class="flex flex-col items-center gap-2"><i class="ph-fill ph-drop text-[#2782D7] text-[28px]"></i><span class="text-[11px] wx-text">城市服务</span></div>
+                                <div class="flex flex-col items-center gap-2"><i class="ph-fill ph-heart text-[#FA5151] text-[28px]"></i><span class="text-[11px] wx-text">腾讯公益</span></div>
+                            </div>
+                        </div>
+                        <div class="wx-surface rounded-[8px] p-4">
+                            <h5 class="text-[12px] wx-sub mb-4 font-normal">交通出行</h5>
+                            <div class="grid grid-cols-4 gap-y-6 text-center">
+                                <div class="flex flex-col items-center gap-2"><i class="ph-fill ph-train text-[#2782D7] text-[28px]"></i><span class="text-[11px] wx-text">火车票机票</span></div>
+                                <div class="flex flex-col items-center gap-2"><i class="ph-fill ph-car text-[#07C160] text-[28px]"></i><span class="text-[11px] wx-text">滴滴出行</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </transition>
+
+            <!-- Discover Utility Sub-pages (Fixes dead-end clicks on scan/search/channels/miniprogram) -->
+            <transition name="slide">
+                <div v-if="['channels', 'scan', 'search', 'miniprogram'].includes(currentPage)" class="absolute inset-0 pt-[44px] wx-bg z-50 flex flex-col">
+                    <div class="h-[44px] wx-bg flex items-center justify-between px-2 border-b wx-border shrink-0">
+                        <div class="flex items-center px-2 py-1 cursor-pointer wx-text" @click="goBack">
+                            <i class="ph ph-caret-left text-[20px]"></i>
+                            <span class="text-[16px] font-medium ml-[-4px]">返回</span>
+                        </div>
+                        <span class="font-medium text-[17px] wx-text">{{ discoverPageTitle }}</span>
+                        <span class="w-10"></span>
+                    </div>
+
+                    <div v-if="currentPage === 'scan'" class="flex-1 bg-black flex flex-col items-center justify-center text-white gap-6 p-6">
+                        <div class="w-56 h-56 border-2 border-[#07C160] rounded-xl relative flex items-center justify-center">
+                            <div class="w-full h-0.5 bg-[#07C160] shadow-[0_0_12px_#07C160]"></div>
+                        </div>
+                        <p class="text-sm text-white/75">将二维码放入框内，即可自动扫描</p>
+                    </div>
+
+                    <div v-else-if="currentPage === 'search'" class="flex-1 p-4 flex flex-col gap-4">
+                        <div class="wx-surface border wx-border rounded-lg px-3 py-2 flex items-center gap-2">
+                            <i class="ph ph-magnifying-glass wx-muted"></i>
+                            <input v-model="searchQuery" type="text" class="flex-1 bg-transparent outline-none text-sm wx-text" placeholder="搜索聊天记录或联系人">
+                        </div>
+                        <div class="flex flex-col gap-2">
+                            <div v-for="c in filteredChats" :key="c.id" class="wx-item p-3 rounded-lg flex items-center gap-3 cursor-pointer" @click="openChat(c)">
+                                <img :src="c.avatar" class="w-10 h-10 rounded-[4px] object-cover">
+                                <div class="min-w-0 flex-1">
+                                    <div class="text-sm font-medium wx-text truncate">{{ c.name }}</div>
+                                    <div class="text-xs wx-sub truncate">{{ getLastMsg(c) }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div v-else class="flex-1 flex flex-col items-center justify-center wx-sub gap-3 p-6 text-center">
+                        <i :class="currentPage === 'channels' ? 'ph-fill ph-video text-5xl text-[#FA9D3B]' : 'ph-fill ph-compass text-5xl text-[#7D68AD]'"></i>
+                        <div class="text-base font-medium wx-text">{{ discoverPageTitle }}</div>
+                        <p class="text-xs wx-sub">模拟器演示占位页，点击左上角即可返回</p>
+                    </div>
+                </div>
+            </transition>
+
+            <!-- Lightbox (Image Preview) -->
+            <transition name="fade">
+                <div v-if="previewImage" class="absolute inset-0 bg-black z-[100] flex items-center justify-center cursor-pointer" @click="previewImage = null">
+                    <img :src="previewImage" class="max-w-full max-h-full object-contain">
+                </div>
+            </transition>
+
+            <!-- Post Moment Modal -->
+            <div v-if="showPostMoment" class="absolute inset-0 pt-[44px] wx-surface z-[60] flex flex-col">
+                <div class="h-[44px] flex items-center justify-between px-4 border-b wx-divider shrink-0">
+                    <button @click="showPostMoment = false" class="text-[16px] wx-text">取消</button>
+                    <button @click="postNewMoment" class="bg-[#07C160] text-white px-4 py-1 rounded-[4px] text-sm font-medium">发表</button>
+                </div>
+                <div class="p-4 flex-1 overflow-y-auto">
+                    <div v-if="godMode" class="mb-3 flex items-center gap-2 p-2 bg-yellow-500/15 rounded border border-yellow-500/30">
+                        <span class="text-sm font-bold text-amber-500 shrink-0">🎭 发布身份:</span>
+                        <select v-model="selectedPosterId" class="text-sm border wx-border wx-surface wx-text rounded p-1 flex-1 outline-none">
+                            <option :value="currentUser.id">我 ({{ currentUser.nickname }})</option>
+                            <option v-for="c in contacts" :key="c.id" :value="c.id">{{ c.name }}</option>
+                        </select>
+                    </div>
+
+                    <textarea v-model="newMomentContent" class="w-full h-28 bg-transparent wx-text outline-none text-[16px] placeholder-gray-400 resize-none" placeholder="这一刻的想法..."></textarea>
+
+                    <!-- Up to 9 images -->
+                    <div class="grid grid-cols-3 gap-2 mt-2 w-[264px]">
+                        <div v-for="(img, i) in newMomentImages" :key="i" class="relative w-20 h-20">
+                            <img :src="img" class="w-full h-full object-cover rounded-[4px]">
+                            <button class="absolute -top-1.5 -right-1.5 w-5 h-5 bg-black/75 text-white rounded-full text-xs flex items-center justify-center" @click="newMomentImages.splice(i, 1)">×</button>
+                        </div>
+                        <div v-if="newMomentImages.length < 9" class="w-20 h-20 wx-surface-alt border wx-border flex items-center justify-center rounded-[4px] cursor-pointer" @click="triggerMomentImageUpload">
+                            <i class="ph ph-plus text-gray-400 text-3xl"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- In-phone Toast -->
+            <transition name="fade">
+                <div v-if="toastText" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-black/80 text-white text-xs px-4 py-2.5 rounded-lg z-[110] pointer-events-none whitespace-nowrap">
+                    {{ toastText }}
+                </div>
+            </transition>
+
+            <!-- TabBar -->
+            <div class="h-[50px] wx-surface-alt border-t wx-border flex items-center justify-around shrink-0 z-30 pb-1" @click="handleTabClick">
+                <div @click="switchTab('chats')" class="flex flex-col items-center justify-center gap-0.5 w-16 relative h-full cursor-pointer">
+                    <div v-if="totalUnread > 0" class="absolute top-0.5 right-3 bg-[#FA5151] text-white text-[10px] font-medium px-1 min-w-[16px] h-[16px] flex items-center justify-center rounded-full z-10">{{ totalUnread > 99 ? '99+' : totalUnread }}</div>
+                    <i :class="activeTab === 'chats' ? 'ph-fill text-[#07C160]' : 'ph wx-text'" class="ph-chat-circle-dots text-[24px]"></i>
+                    <span class="text-[10px]" :class="activeTab === 'chats' ? 'text-[#07C160]' : 'wx-text'">微信</span>
+                </div>
+                <div @click="switchTab('contacts')" class="flex flex-col items-center justify-center gap-0.5 w-16 h-full cursor-pointer">
+                    <i :class="activeTab === 'contacts' ? 'ph-fill text-[#07C160]' : 'ph wx-text'" class="ph-address-book text-[24px]"></i>
+                    <span class="text-[10px]" :class="activeTab === 'contacts' ? 'text-[#07C160]' : 'wx-text'">通讯录</span>
+                </div>
+                <div @click="switchTab('discover')" class="flex flex-col items-center justify-center gap-0.5 w-16 relative h-full cursor-pointer">
+                    <div class="absolute top-0.5 right-3 w-2 h-2 bg-[#FA5151] rounded-full z-10" v-if="hasNewMoment"></div>
+                    <i :class="activeTab === 'discover' ? 'ph-fill text-[#07C160]' : 'ph wx-text'" class="ph-compass text-[24px]"></i>
+                    <span class="text-[10px]" :class="activeTab === 'discover' ? 'text-[#07C160]' : 'wx-text'">发现</span>
+                </div>
+                <div @click="switchTab('me')" class="flex flex-col items-center justify-center gap-0.5 w-16 h-full cursor-pointer">
+                    <i :class="activeTab === 'me' ? 'ph-fill text-[#07C160]' : 'ph wx-text'" class="ph-user text-[24px]"></i>
+                    <span class="text-[10px]" :class="activeTab === 'me' ? 'text-[#07C160]' : 'wx-text'">我</span>
+                </div>
+            </div>
+            <div class="wx-surface-alt h-[16px] w-full shrink-0 z-30 flex items-center justify-center">
+                <div class="w-28 h-1 rounded-full bg-gray-400/40"></div>
+            </div>
+        </div>
+
+        <!-- ================= DESKTOP SIDEBAR / MOBILE DRAWER GOD CONSOLE ================= -->
+        <transition name="panel">
+            <aside v-if="showGodPanel" class="fixed lg:static bottom-0 left-0 right-0 lg:w-[340px] lg:h-[812px] lg:max-h-[96vh] bg-white lg:rounded-3xl rounded-t-2xl z-[80] shadow-2xl flex flex-col max-h-[76vh] overflow-hidden" @click.stop>
+                <div class="h-12 flex items-center justify-between px-4 border-b border-gray-100 shrink-0 bg-gradient-to-r from-amber-50 to-white">
+                    <h3 class="font-bold text-base text-gray-800 flex items-center gap-2">
+                        <i class="ph-fill ph-crown text-amber-500 text-lg"></i> 上帝控制台 V10
+                    </h3>
+                    <button @click="showGodPanel = false" class="w-8 h-8 flex items-center justify-center bg-gray-100 rounded-full text-gray-500 hover:bg-gray-200">
+                        <i class="ph ph-x"></i>
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-4 space-y-5 text-gray-800">
+                    <!-- Quick Export & Theme -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <button @click="exportScreenshot" :disabled="exporting" class="py-2.5 px-3 bg-[#07C160] hover:bg-[#06ad56] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50">
+                            <i class="ph-bold ph-camera"></i> {{ exporting ? '生成中...' : '导出高清截图' }}
+                        </button>
+                        <button @click="darkMode = !darkMode" class="py-2.5 px-3 bg-gray-900 hover:bg-gray-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm">
+                            <i :class="darkMode ? 'ph-fill ph-sun text-amber-400' : 'ph-fill ph-moon-stars text-indigo-300'"></i> {{ darkMode ? '切回浅色' : '微信深色模式' }}
+                        </button>
+                    </div>
+
+                    <!-- User Data -->
+                    <div class="space-y-3">
+                        <h4 class="text-[11px] font-bold text-gray-400 uppercase tracking-wider">个人资料 (User)</h4>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-xs text-gray-500 mb-1">钱包余额 (¥)</label>
+                                <input v-model="currentUser.balance" type="text" class="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-sm font-mono focus:border-[#07C160] outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-500 mb-1">微信号</label>
+                                <input v-model="currentUser.wechatId" type="text" class="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-sm focus:border-[#07C160] outline-none">
+                            </div>
+                            <div class="col-span-2">
+                                <label class="block text-xs text-gray-500 mb-1">昵称</label>
+                                <input v-model="currentUser.nickname" type="text" class="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-sm focus:border-[#07C160] outline-none">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button class="py-2 border border-dashed border-gray-300 rounded-lg text-xs text-gray-600 hover:bg-gray-50 flex items-center justify-center gap-1.5" @click="triggerUpload(currentUser)">
+                                <i class="ph ph-user-circle"></i> 换我的头像
+                            </button>
+                            <button class="py-2 border border-dashed border-gray-300 rounded-lg text-xs text-gray-600 hover:bg-gray-50 flex items-center justify-center gap-1.5" @click="triggerUpload(currentUser, 'cover')">
+                                <i class="ph ph-image"></i> 换朋友圈封面
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="w-full h-[1px] bg-gray-100"></div>
+
+                    <!-- System Status -->
+                    <div class="space-y-3">
+                        <h4 class="text-[11px] font-bold text-gray-400 uppercase tracking-wider">系统状态 (System)</h4>
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm text-gray-700 font-medium">开启上帝模式 (God Mode)</span>
+                            <div @click="godMode = !godMode" :class="['w-11 h-6 rounded-full flex items-center p-1 cursor-pointer transition-colors', godMode ? 'bg-[#07C160]' : 'bg-gray-300']">
+                                <div :class="['w-4 h-4 bg-white rounded-full shadow transform transition-transform', godMode ? 'translate-x-5' : 'translate-x-0']"></div>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-xs text-gray-500 mb-1">顶部时间</label>
+                                <input v-model="systemTime" type="text" class="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-sm text-center outline-none focus:border-[#07C160]">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-500 mb-1">电量 (%)</label>
+                                <input v-model.number="batteryLevel" type="number" min="1" max="100" class="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-sm text-center outline-none focus:border-[#07C160]">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="w-full h-[1px] bg-gray-100"></div>
+
+                    <!-- Script Backup / Persistence -->
+                    <div class="space-y-2.5">
+                        <h4 class="text-[11px] font-bold text-gray-400 uppercase tracking-wider">剧本存档 (自动本地保存)</h4>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button @click="exportScriptJson" class="py-2 px-3 bg-gray-100 hover:bg-gray-200 rounded-lg text-xs font-medium text-gray-700 flex items-center justify-center gap-1.5">
+                                <i class="ph ph-download-simple"></i> 导出 JSON
+                            </button>
+                            <button @click="triggerImportJson" class="py-2 px-3 bg-gray-100 hover:bg-gray-200 rounded-lg text-xs font-medium text-gray-700 flex items-center justify-center gap-1.5">
+                                <i class="ph ph-upload-simple"></i> 导入 JSON
+                            </button>
+                        </div>
+                        <button @click="resetAllData" class="w-full py-2 border border-red-200 text-red-500 hover:bg-red-50 rounded-lg text-xs font-medium">
+                            重置默认演示数据
+                        </button>
+                    </div>
+                </div>
+            </aside>
+        </transition>
+
+        <!-- Mobile Backdrop -->
+        <div v-if="showGodPanel" class="fixed inset-0 bg-black/35 z-[70] lg:hidden" @click="showGodPanel = false"></div>
+
+        <!-- Floating Trigger -->
+        <button v-if="!showGodPanel" @click.stop="showGodPanel = true" class="fixed bottom-5 right-5 w-12 h-12 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-xl flex items-center justify-center z-[75] hover:scale-105 active:scale-95 transition-transform" title="打开上帝控制台">
+            <i class="ph-fill ph-crown text-2xl"></i>
+        </button>
+    </div>
+
+    <script>
+        const { createApp, ref, reactive, computed, nextTick, watch } = Vue;
+        const STORAGE_KEY = 'wechat_simulator_v10_state';
+
+        function defaultState() {
+            return {
+                godMode: true,
+                darkMode: false,
+                systemTime: '12:30',
+                batteryLevel: 100,
+                currentUser: {
+                    id: 'me',
+                    nickname: '大山',
+                    wechatId: 'dashan_001',
+                    avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=DaShan',
+                    cover: 'https://picsum.photos/800/600?random=1',
+                    balance: '233.00'
+                },
+                contacts: [
+                    { id: 1, name: '产品经理', avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=PM' },
+                    { id: 2, name: '运营小妹', avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Ops' },
+                    { id: 3, name: '技术总监', avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=CTO' }
+                ],
+                chats: [
+                    {
+                        id: 100, name: '文件传输助手', unread: 0,
+                        avatar: 'https://api.dicebear.com/9.x/initials/svg?seed=File',
+                        muted: false, time: '12:20',
+                        messages: [
+                            { id: 1, msgType: 'time', text: '12:20' },
+                            { id: 2, msgType: 'image', content: 'https://picsum.photos/200/300', isMe: true }
+                        ]
+                    },
+                    {
+                        id: 101, name: '产品经理', unread: 2,
+                        avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=PM',
+                        muted: false, time: '11:30',
+                        messages: [
+                            { id: 1, msgType: 'time', text: '11:28' },
+                            { id: 2, msgType: 'text', text: '老板说要五彩斑斓的黑', isMe: false },
+                            { id: 3, msgType: 'transfer', amount: '888.00', remark: '先收着，今天辛苦了', claimed: false, isMe: false }
+                        ]
+                    }
+                ],
+                moments: [
+                    {
+                        id: 1, name: '技术总监',
+                        avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=CTO',
+                        content: '新版本上线！', time: '10分钟前',
+                        images: ['https://picsum.photos/400/300?random=2'],
+                        likes: ['大山', '运营小妹'], comments: []
+                    }
+                ]
+            };
+        }
+
+        function loadPersistedState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return defaultState();
+                const parsed = JSON.parse(raw);
+                const def = defaultState();
+                return {
+                    godMode: typeof parsed.godMode === 'boolean' ? parsed.godMode : def.godMode,
+                    darkMode: typeof parsed.darkMode === 'boolean' ? parsed.darkMode : def.darkMode,
+                    systemTime: typeof parsed.systemTime === 'string' ? parsed.systemTime : def.systemTime,
+                    batteryLevel: Number.isFinite(Number(parsed.batteryLevel)) ? Math.min(100, Math.max(1, Number(parsed.batteryLevel))) : def.batteryLevel,
+                    currentUser: { ...def.currentUser, ...(parsed.currentUser || {}) },
+                    contacts: Array.isArray(parsed.contacts) ? parsed.contacts : def.contacts,
+                    chats: Array.isArray(parsed.chats) ? parsed.chats : def.chats,
+                    moments: Array.isArray(parsed.moments) ? parsed.moments : def.moments
+                };
+            } catch {
+                return defaultState();
+            }
+        }
+
+        createApp({
+            setup() {
+                const initial = loadPersistedState();
+
+                const godMode = ref(initial.godMode);
+                const darkMode = ref(initial.darkMode);
+                const showGodPanel = ref(typeof window !== 'undefined' && window.innerWidth >= 1024);
+                const exporting = ref(false);
+                const toastText = ref('');
+                let toastTimer = null;
+
+                const systemTime = ref(initial.systemTime);
+                const batteryLevel = ref(initial.batteryLevel);
+
+                const activeTab = ref('chats');
+                const currentPage = ref(null);
+                const activeChatId = ref(null);
+                const searchQuery = ref('');
+
+                const showAddMenu = ref(false);
+                const showPostMoment = ref(false);
+                const activePanel = ref(null);
+                const activeInteractionId = ref(null);
+                const commentInputId = ref(null);
+                const inputMessage = ref('');
+                const tempComment = ref('');
+                const sendAsMe = ref(true);
+                const previewImage = ref(null);
+                const selectedPosterId = ref('me');
+
+                const phoneFrameRef = ref(null);
+                const fileInput = ref(null);
+                const jsonInput = ref(null);
+                const uploadTarget = ref(null);
+                const uploadMultiple = ref(false);
+                const newMomentContent = ref('');
+                const newMomentImages = ref([]);
+                const hasNewMoment = ref(false);
+                const commentInputRef = ref(null);
+
+                const currentUser = reactive(initial.currentUser);
+                const contacts = reactive(initial.contacts);
+                const chats = reactive(initial.chats);
+                const moments = reactive(initial.moments);
+
+                const emojis = ['😀','😁','😂','🤣','😃','😄','😅','😆','😉','😊','😋','😎','😍','😘','🥰','😗','😙','😚','🙂','🤗','🤔','😐','😑','😶','🙄','😏','😣','😥','😮','🤐','😯','😪','😫','😴','😌','😛','😜','😝','🤤','😒','😓','😔','😕','🙃','🤑','😲','☹️','🙁','😖','😞','😟','😤','😢','😭','😦','😧','😨','😩','🤯','😬','😰','😱','🥵','🥶','😳','🤪','😵','😡','😠','🤬','😷','🤒','🤕','🤢','🤮','🤧','😇','🤠','🤡','🥳','🥴','🥺','🤥','🤫','🤭','🧐','🤓','😈','👿','👹','👺','💀','👻','👽','🤖','💩','😺','😸','😹','😻','😼','😽','🙀','😿','😾'];
+
+                const showToast = (msg) => {
+                    toastText.value = msg;
+                    if (toastTimer) clearTimeout(toastTimer);
+                    toastTimer = setTimeout(() => { toastText.value = ''; }, 1800);
+                };
+
+                // Auto-persist to localStorage
+                let saveTimer = null;
+                watch(
+                    [godMode, darkMode, systemTime, batteryLevel, currentUser, contacts, chats, moments],
+                    () => {
+                        if (saveTimer) clearTimeout(saveTimer);
+                        saveTimer = setTimeout(() => {
+                            try {
+                                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                                    godMode: godMode.value,
+                                    darkMode: darkMode.value,
+                                    systemTime: systemTime.value,
+                                    batteryLevel: batteryLevel.value,
+                                    currentUser,
+                                    contacts,
+                                    chats,
+                                    moments
+                                }));
+                            } catch {
+                                // Ignore quota errors when large base64 images are uploaded
+                            }
+                        }, 250);
+                    },
+                    { deep: true }
+                );
+
+                // Computed
+                const activeChat = computed(() => chats.find(c => c.id === activeChatId.value));
+                const totalUnread = computed(() => chats.reduce((acc, c) => acc + (Number(c.unread) || 0), 0));
+                const discoverPageTitle = computed(() => ({
+                    channels: '视频号',
+                    scan: '扫一扫',
+                    search: '搜一搜',
+                    miniprogram: '小程序'
+                }[currentPage.value] || ''));
+                const filteredChats = computed(() => {
+                    const q = searchQuery.value.trim().toLowerCase();
+                    if (!q) return chats;
+                    return chats.filter(c =>
+                        c.name.toLowerCase().includes(q) ||
+                        c.messages.some(m => (m.text || '').toLowerCase().includes(q))
+                    );
+                });
+
+                const scrollChatToBottom = () => {
+                    nextTick(() => {
+                        const el = document.getElementById('chat-container');
+                        if (el) el.scrollTop = el.scrollHeight;
+                    });
+                };
+
+                const bumpChatToTop = () => {
+                    if (!activeChat.value) return;
+                    const idx = chats.findIndex(c => c.id === activeChat.value.id);
+                    if (idx >= 0) {
+                        const c = chats[idx];
+                        c.time = '刚刚';
+                        if (idx > 0) {
+                            chats.splice(idx, 1);
+                            chats.unshift(c);
+                        }
+                    }
+                };
+
+                // Navigation
+                const switchTab = (t) => { currentPage.value = null; activeTab.value = t; };
+                const goBack = () => { currentPage.value = null; activeChatId.value = null; };
+                const openPage = (p) => {
+                    currentPage.value = p;
+                    if (p === 'moments') hasNewMoment.value = false;
+                };
+                const handleTabClick = () => { if (currentPage.value) currentPage.value = null; };
+
+                const getLastMsg = (chat) => {
+                    if (!chat.messages.length) return '';
+                    const last = chat.messages[chat.messages.length - 1];
+                    if (last.msgType === 'text' || last.msgType === 'system' || last.msgType === 'time') return last.text || '';
+                    if (last.msgType === 'image') return '[图片]';
+                    if (last.msgType === 'voice') return `[语音 ${last.duration || 12}"]`;
+                    if (last.msgType === 'transfer') return `[转账] ¥${last.amount}`;
+                    if (last.msgType === 'redpacket') return `[微信红包] ${last.remark || '恭喜发财'}`;
+                    return '';
+                };
+
+                const openChat = (chat) => {
+                    activeChatId.value = chat.id;
+                    chat.unread = 0;
+                    if (!godMode.value) sendAsMe.value = true;
+                    currentPage.value = 'chat';
+                    activePanel.value = null;
+                    scrollChatToBottom();
+                };
+
+                const openContactDetail = (c) => {
+                    const exist = chats.find(chat => chat.name === c.name);
+                    if (exist) openChat(exist);
+                    else {
+                        const newChat = { id: Date.now(), name: c.name, avatar: c.avatar, unread: 0, time: '刚刚', messages: [] };
+                        chats.unshift(newChat);
+                        openChat(newChat);
+                    }
+                };
+
+                // Panels
+                const togglePanel = (p) => {
+                    activePanel.value = activePanel.value === p ? null : p;
+                    if (activePanel.value) scrollChatToBottom();
+                };
+                const closeChatPanels = () => { activePanel.value = null; };
+                const appendEmoji = (e) => { inputMessage.value += e; };
+
+                // Contacts & Chats
+                const createNewChat = (type) => {
+                    showAddMenu.value = false;
+                    const n = prompt(type === 'group' ? '输入群聊名称' : '输入好友名字');
+                    if (!n || !n.trim()) return;
+                    const name = n.trim();
+                    const avatar = `https://api.dicebear.com/9.x/${type === 'group' ? 'initials' : 'avataaars'}/svg?seed=${encodeURIComponent(name)}`;
+                    if (type === 'friend' && !contacts.some(c => c.name === name)) {
+                        contacts.unshift({ id: Date.now() + 1, name, avatar });
+                    }
+                    const newChat = { id: Date.now(), name, unread: 0, avatar, time: '刚刚', messages: [] };
+                    chats.unshift(newChat);
+                    openChat(newChat);
+                };
+
+                const createContact = () => {
+                    const n = prompt('输入新联系人名字');
+                    if (!n || !n.trim()) return;
+                    const name = n.trim();
+                    contacts.unshift({
+                        id: Date.now(),
+                        name,
+                        avatar: `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(name)}`
+                    });
+                    showToast(`已添加联系人：${name}`);
+                };
+
+                const editUnread = (chat) => {
+                    const v = prompt('设置未读消息数', String(chat.unread || 0));
+                    if (v === null) return;
+                    const num = Math.max(0, Math.floor(Number(v) || 0));
+                    chat.unread = num;
+                };
+
+                // Uploads
+                const triggerUpload = (refObj, type = 'avatar') => {
+                    uploadTarget.value = { type, ref: refObj };
+                    uploadMultiple.value = type === 'moment';
+                    nextTick(() => fileInput.value?.click());
+                };
+                const triggerChatImageUpload = () => triggerUpload(null, 'chat');
+                const triggerMomentImageUpload = () => triggerUpload(null, 'moment');
+
+                const handleFileChange = (e) => {
+                    const files = Array.from(e.target.files || []);
+                    if (!files.length) return;
+                    const target = uploadTarget.value;
+                    if (!target) return;
+
+                    if (target.type === 'moment') {
+                        const slotsLeft = Math.max(0, 9 - newMomentImages.value.length);
+                        files.slice(0, slotsLeft).forEach((f) => {
+                            const r = new FileReader();
+                            r.onload = (ev) => newMomentImages.value.push(ev.target.result);
+                            r.readAsDataURL(f);
+                        });
+                    } else {
+                        const r = new FileReader();
+                        r.onload = (ev) => {
+                            const res = ev.target.result;
+                            if (target.type === 'avatar') target.ref.avatar = res;
+                            else if (target.type === 'cover') target.ref.cover = res;
+                            else if (target.type === 'chat' && activeChat.value) {
+                                activeChat.value.messages.push({ id: Date.now(), msgType: 'image', content: res, isMe: sendAsMe.value });
+                                activePanel.value = null;
+                                bumpChatToTop();
+                                scrollChatToBottom();
+                            }
+                        };
+                        r.readAsDataURL(files[0]);
+                    }
+                    e.target.value = '';
+                };
+
+                // Messages
+                const sendTextMsg = () => {
+                    if (!activeChat.value || !inputMessage.value.trim()) return;
+                    activeChat.value.messages.push({ id: Date.now(), msgType: 'text', text: inputMessage.value.trim(), isMe: sendAsMe.value });
+                    bumpChatToTop();
+                    inputMessage.value = '';
+                    scrollChatToBottom();
+                };
+
+                const sendVoiceMsg = () => {
+                    if (!activeChat.value) return;
+                    let duration = Math.floor(Math.random() * 25) + 3;
+                    if (godMode.value) {
+                        const raw = prompt('语音秒数 (1-60)', String(duration));
+                        if (raw === null) return;
+                        duration = Math.min(60, Math.max(1, Math.floor(Number(raw) || duration)));
+                    }
+                    activeChat.value.messages.push({ id: Date.now(), msgType: 'voice', duration, isMe: sendAsMe.value });
+                    bumpChatToTop();
+                    scrollChatToBottom();
+                };
+
+                const sendTransferMsg = (kind) => {
+                    if (!activeChat.value) return;
+                    const amtRaw = prompt(kind === 'redpacket' ? '红包金额 (¥)' : '转账金额 (¥)', '200.00');
+                    if (amtRaw === null) return;
+                    const num = Number(amtRaw);
+                    if (!Number.isFinite(num) || num <= 0) { showToast('请输入有效金额'); return; }
+                    const amount = num.toFixed(2);
+                    const remark = prompt(kind === 'redpacket' ? '红包祝福语' : '转账备注', kind === 'redpacket' ? '恭喜发财，大吉大利' : '转账给你') || '';
+                    activeChat.value.messages.push({
+                        id: Date.now(),
+                        msgType: kind,
+                        amount,
+                        remark,
+                        claimed: false,
+                        isMe: sendAsMe.value
+                    });
+                    activePanel.value = null;
+                    bumpChatToTop();
+                    scrollChatToBottom();
+                };
+
+                const toggleTransferStatus = (msg) => {
+                    if (msg.claimed) {
+                        if (godMode.value) msg.claimed = false;
+                        return;
+                    }
+                    msg.claimed = true;
+                    const delta = Number(msg.amount) || 0;
+                    const cur = Number(String(currentUser.balance).replace(/,/g, '')) || 0;
+                    if (!msg.isMe && delta > 0) {
+                        currentUser.balance = (cur + delta).toFixed(2);
+                        showToast(`已收款 ¥${msg.amount}，余额已更新`);
+                    } else {
+                        showToast('状态已切换为已收款');
+                    }
+                };
+
+                const insertTimeDivider = () => {
+                    if (!activeChat.value) return;
+                    const t = prompt('输入时间分割线文本', systemTime.value);
+                    if (!t || !t.trim()) return;
+                    activeChat.value.messages.push({ id: Date.now(), msgType: 'time', text: t.trim() });
+                    activePanel.value = null;
+                    scrollChatToBottom();
+                };
+
+                const insertSystemNotice = (kind) => {
+                    if (!activeChat.value) return;
+                    const defText = kind === 'recall'
+                        ? (sendAsMe.value ? '你撤回了一条消息' : `"${activeChat.value.name}"撤回了一条消息`)
+                        : (sendAsMe.value ? `你拍了拍"${activeChat.value.name}"` : `"${activeChat.value.name}"拍了拍你`);
+                    const t = prompt('编辑系统提示文案', defText);
+                    if (!t || !t.trim()) return;
+                    activeChat.value.messages.push({ id: Date.now(), msgType: 'system', text: t.trim() });
+                    activePanel.value = null;
+                    scrollChatToBottom();
+                };
+
+                const editMessageText = (msg) => {
+                    const next = prompt('修改消息内容', msg.text);
+                    if (next !== null && next.trim()) msg.text = next.trim();
+                };
+
+                // Moments
+                const toggleInteractionMenu = (id) => {
+                    activeInteractionId.value = activeInteractionId.value === id ? null : id;
+                };
+                const closeInteractionMenus = () => {
+                    activeInteractionId.value = null;
+                    if (!tempComment.value) commentInputId.value = null;
+                };
+                const hasLiked = (m) => m.likes.includes(currentUser.nickname);
+                const likeMoment = (m) => {
+                    const idx = m.likes.indexOf(currentUser.nickname);
+                    if (idx === -1) m.likes.push(currentUser.nickname);
+                    else m.likes.splice(idx, 1);
+                    activeInteractionId.value = null;
+                };
+                const showCommentInput = (id) => {
+                    activeInteractionId.value = null;
+                    commentInputId.value = id;
+                    tempComment.value = '';
+                    nextTick(() => {
+                        const target = Array.isArray(commentInputRef.value) ? commentInputRef.value[0] : commentInputRef.value;
+                        target?.focus?.();
+                    });
+                };
+                const submitComment = (m) => {
+                    if (tempComment.value.trim()) {
+                        m.comments.push({ user: currentUser.nickname, text: tempComment.value.trim() });
+                        tempComment.value = '';
+                        commentInputId.value = null;
+                    }
+                };
+                const postNewMoment = () => {
+                    if (!newMomentContent.value.trim() && newMomentImages.value.length === 0) return;
+                    let poster = currentUser;
+                    if (godMode.value && selectedPosterId.value !== 'me') {
+                        const fake = contacts.find(c => c.id == selectedPosterId.value);
+                        if (fake) poster = fake;
+                    }
+                    moments.unshift({
+                        id: Date.now(),
+                        name: poster.nickname || poster.name,
+                        avatar: poster.avatar,
+                        content: newMomentContent.value.trim(),
+                        images: [...newMomentImages.value],
+                        time: '刚刚',
+                        likes: [],
+                        comments: []
+                    });
+                    showPostMoment.value = false;
+                    newMomentContent.value = '';
+                    newMomentImages.value = [];
+                    hasNewMoment.value = currentPage.value !== 'moments';
+                };
+                const godAddLike = (m) => {
+                    const n = prompt('点赞人名（多个可用逗号隔开）');
+                    if (!n) return;
+                    n.split(/[,，]/).map(s => s.trim()).filter(Boolean).forEach(name => {
+                        if (!m.likes.includes(name)) m.likes.push(name);
+                    });
+                };
+                const godAddComment = (m) => {
+                    const str = prompt('格式: 名字:评论内容（支持中英文冒号）');
+                    if (!str) return;
+                    const sepIdx = str.search(/[:：]/);
+                    if (sepIdx > 0) {
+                        const u = str.slice(0, sepIdx).trim();
+                        const c = str.slice(sepIdx + 1).trim();
+                        if (u && c) m.comments.push({ user: u, text: c });
+                    }
+                };
+
+                // Quick Edits
+                const editName = (o, f = 'nickname') => {
+                    if (!godMode.value) return;
+                    const n = prompt('修改名称', o[f] || o.name);
+                    if (n && n.trim()) {
+                        if (f in o) o[f] = n.trim();
+                        else o.name = n.trim();
+                    }
+                };
+                const editId = () => {
+                    if (!godMode.value) return;
+                    const n = prompt('修改微信号', currentUser.wechatId);
+                    if (n && n.trim()) currentUser.wechatId = n.trim();
+                };
+                const editBalance = () => {
+                    if (!godMode.value) return;
+                    const n = prompt('修改钱包余额', currentUser.balance);
+                    if (n !== null && n.trim()) currentUser.balance = n.trim();
+                };
+
+                // Screenshot & JSON Backup
+                const exportScreenshot = async () => {
+                    if (!phoneFrameRef.value || typeof html2canvas !== 'function') {
+                        showToast('截图组件未加载，请检查网络');
+                        return;
+                    }
+                    exporting.value = true;
+                    try {
+                        const canvas = await html2canvas(phoneFrameRef.value, {
+                            useCORS: true,
+                            scale: 2,
+                            backgroundColor: null
+                        });
+                        const link = document.createElement('a');
+                        link.download = `wechat-sim-${Date.now()}.png`;
+                        link.href = canvas.toDataURL('image/png');
+                        link.click();
+                        showToast('高清截图已保存');
+                    } catch {
+                        showToast('截图失败（外链跨域图可能受限）');
+                    } finally {
+                        exporting.value = false;
+                    }
+                };
+
+                const exportScriptJson = () => {
+                    const blob = new Blob([JSON.stringify({
+                        godMode: godMode.value,
+                        darkMode: darkMode.value,
+                        systemTime: systemTime.value,
+                        batteryLevel: batteryLevel.value,
+                        currentUser,
+                        contacts,
+                        chats,
+                        moments
+                    }, null, 2)], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `wechat-script-${Date.now()}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    showToast('剧本 JSON 已导出');
+                };
+
+                const triggerImportJson = () => jsonInput.value?.click();
+                const handleImportJson = (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    const r = new FileReader();
+                    r.onload = (ev) => {
+                        try {
+                            const data = JSON.parse(ev.target.result);
+                            if (typeof data.systemTime === 'string') systemTime.value = data.systemTime;
+                            if (Number.isFinite(Number(data.batteryLevel))) batteryLevel.value = Number(data.batteryLevel);
+                            if (typeof data.darkMode === 'boolean') darkMode.value = data.darkMode;
+                            if (data.currentUser) Object.assign(currentUser, data.currentUser);
+                            if (Array.isArray(data.contacts)) contacts.splice(0, contacts.length, ...data.contacts);
+                            if (Array.isArray(data.chats)) chats.splice(0, chats.length, ...data.chats);
+                            if (Array.isArray(data.moments)) moments.splice(0, moments.length, ...data.moments);
+                            currentPage.value = null;
+                            showToast('剧本导入成功');
+                        } catch {
+                            showToast('JSON 格式无效');
+                        }
+                    };
+                    r.readAsText(f);
+                    e.target.value = '';
+                };
+
+                const resetAllData = () => {
+                    if (!confirm('确定重置为默认演示数据？')) return;
+                    localStorage.removeItem(STORAGE_KEY);
+                    const def = defaultState();
+                    godMode.value = def.godMode;
+                    darkMode.value = def.darkMode;
+                    systemTime.value = def.systemTime;
+                    batteryLevel.value = def.batteryLevel;
+                    Object.assign(currentUser, def.currentUser);
+                    contacts.splice(0, contacts.length, ...def.contacts);
+                    chats.splice(0, chats.length, ...def.chats);
+                    moments.splice(0, moments.length, ...def.moments);
+                    currentPage.value = null;
+                    activeChatId.value = null;
+                    showToast('已重置默认数据');
+                };
+
+                return {
+                    godMode, darkMode, showGodPanel, exporting, toastText, systemTime, batteryLevel,
+                    activeTab, currentPage, chats, contacts, currentUser, moments, emojis,
+                    activeChat, totalUnread, discoverPageTitle, filteredChats, searchQuery,
+                    inputMessage, sendAsMe, showAddMenu, showPostMoment,
+                    activePanel, activeInteractionId, commentInputId, tempComment, hasNewMoment,
+                    newMomentContent, newMomentImages, previewImage, commentInputRef, selectedPosterId,
+                    phoneFrameRef, fileInput, jsonInput, uploadMultiple,
+                    switchTab, goBack, openChat, openPage, createNewChat, createContact, editUnread, openContactDetail,
+                    triggerUpload, triggerChatImageUpload, triggerMomentImageUpload, handleFileChange,
+                    sendTextMsg, sendVoiceMsg, sendTransferMsg, toggleTransferStatus, insertTimeDivider, insertSystemNotice, editMessageText,
+                    appendEmoji, getLastMsg, togglePanel, closeChatPanels,
+                    toggleInteractionMenu, closeInteractionMenus, hasLiked, likeMoment, showCommentInput, submitComment,
+                    postNewMoment, godAddLike, godAddComment, editName, editId, editBalance, handleTabClick,
+                    exportScreenshot, exportScriptJson, triggerImportJson, handleImportJson, resetAllData, showToast
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
